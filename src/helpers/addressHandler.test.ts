@@ -9,4 +9,9 @@ describe("AddressHandler", () => {
   it("normalizes page ranges", () => {
     expect(new AddressHandler("1-3, 5").formatAll()).toBe("1–3, 5");
   });
+
+  it("removes duplicate pages within overlapping ranges", () => {
+    expect(new AddressHandler("1–5, 3–7, 2").formatAll()).toBe("1–7");
+    expect(new AddressHandler("4–6, 5").formatAll()).toBe("4–6");
+  });
 });

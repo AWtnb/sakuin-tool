@@ -40,7 +40,9 @@ class Nombre {
   }
 
   getId(): string {
-    return `text:${this.getText()}-value:${this.intValue}`;
+    // 範囲内のページと単独で指定された同じページを重複とみなす。
+    const text = this.hyphenated ? String(this.intValue) : this.getText();
+    return `text:${text}-value:${this.intValue}`;
   }
 }
 

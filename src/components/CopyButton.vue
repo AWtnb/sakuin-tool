@@ -6,6 +6,7 @@
 export default {
   name: "CopyButton",
   props: {
+    verbatim: Boolean,
     copyStr: {
       type: String,
     },
@@ -17,7 +18,8 @@ export default {
   },
   methods: {
     copy: function () {
-      navigator.clipboard.writeText(String(this.copyStr).replace(/&amp;/g, "&"));
+      const text = String(this.copyStr);
+      navigator.clipboard.writeText(this.verbatim ? text : text.replace(/&amp;/g, "&"));
       this.copied = true;
     },
   },

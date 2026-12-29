@@ -1,45 +1,36 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, reactive, watch } from "vue";
 
 import IgnorableArea from "@/components/IgnorableArea.vue";
 import LineDiff from "@/components/LineDiff/LineDiff.vue";
-
-import { Entry } from "@/helpers/entry";
-import { AddressHandler } from "@/helpers/addressHandler";
-
-import { arrayOfLines } from "@/helpers/utils";
+import ResultBox from "@/components/ResultBox.vue";
+import { applyAddressCorrections, findAddressSuggestions, type AddressSuggestion } from "@/helpers/addressCorrections";
 
 const props = defineProps<{ result: string }>();
-
-const grepInvalidAddress = (s: string): { line: string; origial: string; formatted: string }[] => {
-  const lines = arrayOfLines(s);
-  return lines
-    .filter((x) => String(x).trim())
-    .flatMap((line) => {
-      const entry = new Entry(line);
-      const handler = new AddressHandler(entry.address);
-      if (handler.unsorted() || handler.unHyphened()) {
-        const prefix = entry.name + entry.separator;
-        return [{
-          line: line,
-          origial: prefix + entry.address,
-          formatted: prefix + handler.formatAll(),
-        }];
-      }
-      return [];
-    });
-};
 
 const emits = defineEmits<{ checkFinished: [event: { problem: string; count: number }] }>();
 
 const problems = computed(() => {
-  const found = grepInvalidAddress(props.result);
+  const found = findAddressSuggestions(props.result);
   emits("checkFinished", {
     problem: "invalidAddress",
     count: found.length,
   });
   return found;
 });
+
+const hasApplicableSuggestions = computed(() => problems.value.some((problem) => problem.canApply));
+const corrections = reactive(new Map<number, string>());
+const corrected = computed(() => applyAddressCorrections(props.result, corrections));
+const toggleCorrection = ({ index, formatted }: AddressSuggestion) => {
+  if (corrections.has(index)) {
+    corrections.delete(index);
+  } else {
+    corrections.set(index, formatted);
+  }
+};
+
+watch(() => props.result, () => corrections.clear());
 </script>
 
 <template>
@@ -47,14 +38,23 @@ const problems = computed(() => {
     <h3>ノンブルに修正提案があります：</h3>
     <IgnorableArea>
       <ul class="note">
-        <li><del>青の箇所</del>を削除して、<ins>赤の箇所</ins>を追記すると正しいノンブル形式になります。</li>
-        <li>マウスを使って、<del>青の箇所</del>を飛ばして文字選択できます（文字選択を無効化しています）。</li>
+        <li><del>青の箇所</del>は削除、<ins>赤の箇所</ins>は追記の提案です。</li>
+        <li v-if="hasApplicableSuggestions">チェックした行だけを下の索引に反映します。チェックを外すと元に戻ります。</li>
       </ul>
-      <ul>
-        <li v-for="(problem, idx) in problems" :key="idx">
-          <LineDiff :from="problem.origial" :to="problem.formatted" />
+      <ul class="suggestions">
+        <li v-for="problem in problems" :key="problem.index">
+          <label v-if="problem.canApply">
+            <input type="checkbox" :checked="corrections.has(problem.index)" @change="toggleCorrection(problem)" />
+            {{ problem.index + 1 }}行目に反映
+          </label>
+          <span v-else>{{ problem.index + 1 }}行目（要確認）</span>
+          <span><LineDiff :from="problem.original" :to="problem.formatted" /></span>
         </li>
       </ul>
+      <template v-if="hasApplicableSuggestions">
+        <h4 aria-live="polite">修正後の索引（{{ corrections.size }}件反映）</h4>
+        <ResultBox :result="corrected" verbatim />
+      </template>
     </IgnorableArea>
   </div>
 </template>
@@ -70,6 +70,23 @@ ul.note {
 }
 ul.note li {
   list-style: circle;
+}
+
+.suggestions {
+  list-style: none;
+  padding-left: 0.5em;
+}
+.suggestions li {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1em;
+  overflow-wrap: anywhere;
+}
+.suggestions label {
+  cursor: pointer;
+}
+.suggestions input {
+  vertical-align: middle;
 }
 
 ins {
