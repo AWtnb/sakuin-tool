@@ -1,7 +1,7 @@
 <template>
   <div class="box">
     <textarea :value="result" placeholder="result" readonly></textarea>
-    <CopyButton :copyStr="result" />
+    <CopyButton :copyStr="result" :verbatim="verbatim" />
   </div>
 </template>
 
@@ -11,6 +11,7 @@ import CopyButton from "@/components/CopyButton.vue";
 export default {
   name: "ResultBox",
   props: {
+    verbatim: Boolean,
     result: {
       type: String,
     },
